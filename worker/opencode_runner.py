@@ -28,6 +28,11 @@ TIMEOUT_SECONDS = 120
 def main() -> int:
     parser = argparse.ArgumentParser(description="Guarded OpenCode sandbox smoke runner")
     parser.add_argument("--execute", action="store_true", help="explicitly request the local smoke run")
+    parser.add_argument(
+        "--opencode-exe",
+        default=os.environ.get("ASHRAF_BRIDGE_OPENCODE_EXE"),
+        help="explicit path to the OpenCode executable (or set ASHRAF_BRIDGE_OPENCODE_EXE)",
+    )
     args = parser.parse_args()
 
     if not args.execute or os.environ.get("ASHRAF_BRIDGE_OPENCODE_ENABLED") != "1":
@@ -49,10 +54,21 @@ def main() -> int:
         print("ERROR: read-only OpenCode policy files are missing.", file=sys.stderr)
         return 3
 
-    executable = shutil.which("opencode")
-    if not executable:
-        print("ERROR: 'opencode' was not found on PATH. No process launched.", file=sys.stderr)
-        return 4
+    if args.opencode_exe:
+        executable_path = Path(args.opencode_exe).expanduser()
+        if not executable_path.is_absolute():
+            print("ERROR: --opencode-exe must be an absolute path. No process launched.", file=sys.stderr)
+            return 4
+        executable_path = executable_path.resolve()
+        if not executable_path.is_file():
+            print(f"ERROR: OpenCode executable does not exist: {executable_path}. No process launched.", file=sys.stderr)
+            return 4
+        executable = str(executable_path)
+    else:
+        executable = shutil.which("opencode")
+        if not executable:
+            print("ERROR: OpenCode was not found on PATH. Set --opencode-exe or ASHRAF_BRIDGE_OPENCODE_EXE. No process launched.", file=sys.stderr)
+            return 4
 
     # Do not pass the bridge's GitHub token into the OpenCode child process.
     child_env = os.environ.copy()
