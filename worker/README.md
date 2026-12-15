@@ -51,3 +51,16 @@ The observer currently accepts only `inspect_workspace` with empty inputs, an al
 This bootstrap is not yet an OpenCode executor. Before enabling execution, separately review the exact OpenCode CLI invocation, sandbox directory, task handler, result publishing permissions, approval binding, and recovery behavior. The initial executor must remain read-only and confined to a disposable sample workspace.
 
 Stop the worker immediately if repository identity, task state, or local receipt state is unexpected.
+
+## Guarded OpenCode sandbox runner (prepared, not executed)
+
+`opencode_runner.py` is a separate smoke-test adapter. It is not connected to the GitHub queue and never accepts a prompt from an issue. It uses one fixed inspection prompt and the dedicated `sandbox/` directory only.
+
+Execution is disabled by default and requires both:
+- the explicit `--execute` command-line switch; and
+- `ASHRAF_BRIDGE_OPENCODE_ENABLED=1` in the current process environment.
+
+The sandbox contains a project-level OpenCode policy and a custom `bridge-reviewer` agent. The policy hard-denies shell, edit, external-directory access, web access, subagents, and skills. The agent allows only read/glob/grep discovery and denies all other actions. The runner also removes the bridge GitHub token from the child process environment, uses `shell=False`, disables stdin, and enforces a 120-second timeout.
+
+**Important:** this is prepared code only. It has not been run against an installed OpenCode version, and the exact local OpenCode version must be checked before an owner-approved smoke test. No Windows startup task or background service is installed.
+
