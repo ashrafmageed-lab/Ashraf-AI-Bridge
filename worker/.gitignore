@@ -1,0 +1,5 @@
+config.json
+bridge_state.sqlite3
+*.log
+__pycache__/
+*.py[cod]
