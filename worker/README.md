@@ -1,33 +1,53 @@
-# Local Worker — Implementation Boundary
+# Local Worker — Bootstrap 0.1
 
-No worker code is installed or enabled yet.
+This is the first implementation step: a **read-only queue observer**.
 
-## Intended host
+## What it does
 
-- Windows desktop controlled by the owner.
-- Dedicated, non-administrator Windows account.
-- Dedicated, non-sensitive workspace directory.
-- Outbound HTTPS access only to the required GitHub API endpoints.
-- Conservative polling; no inbound listener, public endpoint, or webhook receiver.
+- Polls GitHub Issues in the pinned private repository.
+- Looks only for the `bridge:queued` label.
+- Parses exactly one fenced JSON task envelope.
+- Validates protocol version, UUID, timestamps, task type, workspace alias, outputs, and approval fields.
+- Records first-seen task IDs in a local SQLite receipt database.
+- Prints a concise validation summary.
 
-## Before implementation
+## What it deliberately does not do
 
-A separate owner-approved implementation plan must specify:
-1. Exact OpenCode version and invocation method.
-2. Exact Windows workspace path and allowed workspace aliases.
-3. GitHub authentication method and minimum token permissions.
-4. Polling interval, task claim strategy, and replay protection.
-5. Exact read-only task handlers and argument schemas.
-6. Sanitized logging, artifact retention, and SHA256 generation.
-7. Stop conditions, recovery behavior, and uninstall procedure.
+- It does not launch OpenCode.
+- It does not execute shell commands or task instructions.
+- It does not read workspace files.
+- It does not change issue labels or post comments.
+- It does not install a Windows service, scheduled task, or startup entry.
+- It does not access DarERP or any user project.
 
-## Initial execution restriction
+## Requirements
 
-The first worker version must only inspect a dedicated sample workspace. It must not:
-- Run arbitrary commands from GitHub issue text.
-- Access `C:\DormitoryERP` or any DarERP database or backup.
-- Modify source files, Git history, repository settings, or system settings.
-- Install services, scheduled tasks, startup entries, or packages.
-- Perform migrations, financial operations, or production actions.
+- Windows 10/11 or another Python 3.11+ environment.
+- Standard library only; no third-party dependencies.
+- A fine-grained GitHub token limited to this repository, with read-only Issues metadata/content permission.
 
-A later capability requires a separate design review and explicit owner approval. Merely creating this document does not authorize installation or execution.
+Store the token outside files and source control, in Windows Credential Manager or another protected secret store. For a first local smoke test, set the environment variable `ASHRAF_BRIDGE_GITHUB_TOKEN` only in the current process environment. Never paste the token into ChatGPT, a task issue, config file, or logs.
+
+## Setup
+
+1. Copy `config.example.json` to `config.json`.
+2. Keep the pinned owner and repository unchanged.
+3. Set a polling interval from 30 to 900 seconds.
+4. Keep `workspace_aliases` limited to aliases for a future disposable sandbox. No arbitrary filesystem paths are accepted.
+5. Run once:
+
+```powershell
+py -3 worker\\bridge_worker.py --config worker\\config.json --state-db worker\\bridge_state.sqlite3 --once
+```
+
+For continuous manual monitoring, omit `--once`. Automatic Windows startup is a separate step and is not configured by this bootstrap.
+
+## Task envelope
+
+The observer currently accepts only `inspect_workspace` with empty inputs, an allowlisted workspace alias, and `approval.required=true`. This is validation-only; it does not imply approval or execution.
+
+## Safety and next gate
+
+This bootstrap is not yet an OpenCode executor. Before enabling execution, separately review the exact OpenCode CLI invocation, sandbox directory, task handler, result publishing permissions, approval binding, and recovery behavior. The initial executor must remain read-only and confined to a disposable sample workspace.
+
+Stop the worker immediately if repository identity, task state, or local receipt state is unexpected.
